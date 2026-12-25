@@ -578,31 +578,25 @@ defmodule AshLua.Encoder do
     error = normalize_error(error)
 
     %{
-      "class" => error_class(error),
+      "class" => error_class(error) || "unknown",
       "errors" => error |> unwrap_errors() |> Enum.map(&render_error(&1, call))
     }
   end
 
-  # Ash actions return errors already wrapped in an error class struct.
-  # Bare leaf errors (`Ash.Error.Query.NotFound` and friends) and lists of
-  # errors are classified the same way Ash does, so `class` matches `get`.
-  # `AshLua.Errors.FieldsError` is already input-shape — leave it as invalid.
-  # Empty lists stay empty so a no-error envelope is unchanged.
-  defp normalize_error(%Ash.Error.Invalid{} = error), do: error
-  defp normalize_error(%Ash.Error.Forbidden{} = error), do: error
-  defp normalize_error(%Ash.Error.Framework{} = error), do: error
-  defp normalize_error(%Ash.Error.Unknown{} = error), do: error
-  defp normalize_error(%AshLua.Errors.FieldsError{} = error), do: error
-  defp normalize_error([]), do: []
-  defp normalize_error(nil), do: nil
-  defp normalize_error(error), do: Ash.Error.to_error_class(error)
+  # Only classify unwrapped errors and lists through Ash. Reclassifying a
+  # wrapped error can drop a required error for a field with another error.
+  defp normalize_error(error) when error in [nil, []], do: error
+
+  defp normalize_error(error) do
+    if error_class(error), do: error, else: Ash.Error.to_error_class(error)
+  end
 
   defp error_class(%Ash.Error.Invalid{}), do: "invalid"
   defp error_class(%Ash.Error.Forbidden{}), do: "forbidden"
   defp error_class(%Ash.Error.Framework{}), do: "framework"
   defp error_class(%Ash.Error.Unknown{}), do: "unknown"
   defp error_class(%AshLua.Errors.FieldsError{}), do: "invalid"
-  defp error_class(_), do: "unknown"
+  defp error_class(_), do: nil
 
   defp unwrap_errors([]), do: []
 

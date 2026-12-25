@@ -124,6 +124,18 @@ defmodule AshLua.EncoderTest do
       assert leaf["fields"] == ["id"]
     end
 
+    test "an already wrapped error keeps both details for the same field" do
+      required = Ash.Error.Changes.Required.exception(field: :title, type: :attribute)
+
+      invalid =
+        Ash.Error.Changes.InvalidAttribute.exception(field: :title, message: "invalid title")
+
+      error = Ash.Error.Invalid.exception(errors: [required, invalid])
+
+      assert %{"class" => "invalid", "errors" => leaves} = Encoder.encode_error(error)
+      assert Enum.map(leaves, & &1["code"]) == ["required", "invalid_attribute"]
+    end
+
     test "a FieldsError stays class invalid" do
       error =
         FieldsError.exception(
